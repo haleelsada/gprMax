@@ -90,6 +90,8 @@ class CUDAUpdates(Updates[CUDAGrid]):
             self._set_rx_knl()
         if self.grid.voltagesources + self.grid.hertziandipoles + self.grid.magneticdipoles:
             self._set_src_knls()
+        if self.grid.discreteplanewaves:
+            self._set_dpw_knls()
         if self.grid.snapshots:
             self._set_snapshot_knl()
 
@@ -238,6 +240,14 @@ class CUDAUpdates(Updates[CUDAGrid]):
             # Copy material coefficient arrays to constant memory of GPU - must
             # be done for each kernel
             self._copy_mat_coeffs(knlE, knlH)
+
+    def _set_dpw_knls(self):
+        """Prepares kernels for Discrete Plane Wave (DPW) updates."""
+        bld = self._build_knl(
+            knl_source_updates.update_dpw_1d_magnetic, self.subs_name_args, self.subs_func
+        )
+        knlH = self.source_module(bld, options=config.sim_config.devices["nvcc_opts"])
+        self.update_dpw_1d_magnetic_dev = knlH.get_function("update_dpw_1d_magnetic")
 
     def _set_rx_knl(self):
         """Receivers - initialises arrays on GPU, prepares kernel and gets kernel

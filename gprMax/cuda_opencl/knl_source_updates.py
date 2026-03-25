@@ -334,3 +334,50 @@ update_voltage_source = {
 """
     ),
 }
+
+update_dpw_1d_magnetic = {
+    "args_cuda": Template(
+        """
+                                        __global__ void update_dpw_1d_magnetic(int N_1D,
+                                            const $REAL* __restrict__ E_x,
+                                            const $REAL* __restrict__ E_y,
+                                            const $REAL* __restrict__ E_z,
+                                            $REAL* H_x,
+                                            $REAL* H_y,
+                                            $REAL* H_z,
+                                            const int* __restrict__ m,
+                                            const $REAL* __restrict__ updatecoeffsH)
+                                        """
+    ),
+    "func": Template(
+        """
+    // Updates 1D auxiliary magnetic fields for the Discrete Plane Wave (DPW).
+    // Based on Equation 8 of Tan & Potter (2010).
+
+    $CUDA_IDX
+
+    int m_x = m[0];
+    int m_y = m[1];
+    int m_z = m[2];
+    int max_m = m[3];
+
+    if (i >= max_m && i < N_1D - max_m) {
+        $REAL coef_H_xt = updatecoeffsH[0];
+        $REAL coef_H_xz = updatecoeffsH[3];
+        $REAL coef_H_xy = updatecoeffsH[2];
+        
+        $REAL coef_H_yt = updatecoeffsH[0];
+        $REAL coef_H_yx = updatecoeffsH[1];
+        $REAL coef_H_yz = updatecoeffsH[3];
+        
+        $REAL coef_H_zt = updatecoeffsH[0];
+        $REAL coef_H_zy = updatecoeffsH[2];
+        $REAL coef_H_zx = updatecoeffsH[1];
+
+        H_x[i] = coef_H_xt * H_x[i] + coef_H_xz * (E_y[i + m_z] - E_y[i]) - coef_H_xy * (E_z[i + m_y] - E_z[i]);
+        H_y[i] = coef_H_yt * H_y[i] + coef_H_yx * (E_z[i + m_x] - E_z[i]) - coef_H_yz * (E_x[i + m_z] - E_x[i]);
+        H_z[i] = coef_H_zt * H_z[i] + coef_H_zy * (E_x[i + m_y] - E_x[i]) - coef_H_zx * (E_y[i + m_x] - E_y[i]);
+    }
+"""
+    ),
+}
